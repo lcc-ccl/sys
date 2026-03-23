@@ -1,0 +1,23 @@
+# ============================================================
+# 本地黑名单示例文件
+# 每行一个URL，支持以下格式：
+# 1. 纯URL: https://example.com
+# 2. 带优先级的URL: https://example.com,10
+# 3. 注释以#开头
+# ============================================================
+
+# 高优先级恶意网站
+https://malicious-site-example.com,10
+http://phishing-site.test/path/login.php,9
+
+# 普通可疑网站
+https://suspicious-domain.com
+http://another-suspicious-site.net
+
+# 免费域名（常见钓鱼域名）
+http://login-verify.tk
+http://secure-update.ml
+http://account-verify.ga
+
+# 已失效/示例
+# https://old-banned-site.com

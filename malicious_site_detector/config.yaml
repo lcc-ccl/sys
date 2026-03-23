@@ -1,0 +1,209 @@
+# ============================================================
+# 恶意网站发现系统 - 主动探测数据采集模块
+# 配置文件 (YAML格式)
+# ============================================================
+
+# ----------- 数据库配置 -----------
+database:
+  # MySQL配置 - 存储结构化数据
+  mysql:
+    host: "localhost"
+    port: 3306
+    user: "root"
+    password: "your_password"
+    database: "malicious_site_db"
+    charset: "utf8mb4"
+    pool_size: 10          # 连接池大小
+    pool_recycle: 3600     # 连接回收时间(秒)
+    echo: false            # 是否打印SQL日志
+
+  # MongoDB配置 - 存储非结构化数据
+  mongodb:
+    host: "localhost"
+    port: 27017
+    database: "malicious_site_nosql"
+    username: ""
+    password: ""
+    auth_source: "admin"
+    max_pool_size: 50
+    min_pool_size: 5
+    server_selection_timeout_ms: 5000
+
+# ----------- 爬虫核心配置 -----------
+crawler:
+  # 并发控制
+  concurrent_requests: 16          # Scrapy并发请求数
+  download_delay: 0.5               # 下载延迟(秒)
+  download_timeout: 30              # 下载超时(秒)
+
+  # 重试策略
+  retry_times: 5
+  retry_backoff_base: 2            # 指数退避基数
+  retry_max_delay: 60              # 最大退避延迟(秒)
+
+  # 速率限制
+  rate_limit:
+    enabled: true
+    requests_per_second: 10         # 全局每秒请求数
+    per_domain_rps: 2               # 单域名每秒请求数
+    algorithm: "sliding_window"    # 或 "token_bucket"
+
+  # 请求头伪装
+  user_agents:
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+    - "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:121.0) Gecko/20100101 Firefox/121.0"
+    - "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15"
+    - "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
+
+  # Cookie管理
+  cookie_policy: "reset"           # reset: 每次重置, persist: 持久化, disabled: 禁用
+
+# ----------- 代理池配置 -----------
+proxy:
+  enabled: true
+  pool_type: "file"               # file: 从文件加载, api: 从API获取, mixed: 混合模式
+
+  # 代理文件路径 (每行一个代理，格式: protocol://ip:port 或 protocol://user:pass@ip:port)
+  proxy_file: "proxies.txt"
+
+  # 代理验证
+  validation:
+    enabled: true
+    test_url: "http://httpbin.org/ip"
+    timeout: 10
+    test_interval: 300            # 验证间隔(秒)
+    max_failures: 3              # 最大失败次数后移除
+
+  # 代理轮换策略
+  rotation_strategy: "random"     # random: 随机, round_robin: 轮询, sticky: 粘性IP
+
+# ----------- 无头浏览器配置 -----------
+browser:
+  driver: "playwright"            # playwright 或 selenium
+  headless: true
+  window_size: [1920, 1080]
+  page_load_timeout: 30
+  implicit_wait: 10
+  screenshot_dir: "screenshots"
+
+  # Playwright特定配置
+  playwright:
+    slow_mo: 0                    # 慢动作延迟(ms)
+    args:
+      - "--no-sandbox"
+      - "--disable-setuid-sandbox"
+      - "--disable-dev-shm-usage"
+      - "--disable-blink-features=AutomationControlled"
+      - "--disable-web-security"
+    user_agent: ""               # 空则使用配置的UA池
+
+  # Selenium特定配置
+  selenium:
+    driver_path: "chromedriver.exe"
+    options:
+      - "--headless"
+      - "--no-sandbox"
+      - "--disable-dev-shm-usage"
+      - "--disable-blink-features=AutomationControlled"
+
+# ----------- DNS与基础设施探测配置 -----------
+dns:
+  nameservers:
+    - "8.8.8.8"
+    - "1.1.1.1"
+    - "8.8.4.4"
+  timeout: 10
+  retries: 3
+
+  # WHOIS查询配置
+  whois:
+    server: "whois.verisign-grs.com"
+    timeout: 15
+    cache_ttl: 86400              # 缓存时间(秒)
+
+# ----------- SSL/TLS探测配置 -----------
+ssl:
+  handshake_timeout: 15
+  verify_cert: true
+  supported_versions:
+    - "TLSv1.2"
+    - "TLSv1.3"
+  cipher_suites:
+    - "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"
+    - "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"
+
+# ----------- 数据存储配置 -----------
+storage:
+  # MySQL表配置
+  mysql_tables:
+    url_info: "url_info"
+    dns_records: "dns_records"
+    whois_records: "whois_records"
+    ssl_records: "ssl_records"
+    scan_history: "scan_history"
+    redirect_chain: "redirect_chain"
+
+  # MongoDB集合配置
+  mongodb_collections:
+    html_content: "html_content"
+    dom_tree: "dom_tree"
+    screenshots: "screenshots"
+    raw_responses: "raw_responses"
+
+  # 截图配置
+  screenshot:
+    enabled: true
+    format: "png"
+    quality: 85
+    full_page: false              # 是否截取整页
+
+# ----------- 日志配置 -----------
+logging:
+  version: 1
+  level: "INFO"                  # DEBUG, INFO, WARNING, ERROR
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/crawler.log"
+  max_bytes: 10485760            # 10MB
+  backup_count: 5
+
+# ----------- 任务调度配置 -----------
+scheduler:
+  # 情报源同步配置
+  intel_sources:
+   phishtank:
+      enabled: true
+      url: "https://data.phishtank.com/data/online-valid.csv"
+      api_key: "your_phishtank_api_key"
+      interval: 3600            # 同步间隔(秒)
+
+    openphish:
+      enabled: true
+      url: "https://openphish.com/feed.txt"
+      interval: 1800
+
+    local_files:
+      enabled: true
+      paths:
+        - "input/blacklist.txt"
+        - "input/suspicious_urls.log"
+
+  # 扫描优先级
+  priority_rules:
+    new_domains: 10              # 新发现的域名
+    high_reputation: 8           # 高信誉评分来源
+    recent_certs: 7             # 最近颁发证书的域名
+    default: 5
+
+# ----------- 监控与健康检查 -----------
+monitoring:
+  prometheus_enabled: false
+  prometheus_port: 9090
+  health_check_interval: 60
+
+  # 性能指标
+  metrics:
+    track_response_time: true
+    track_success_rate: true
+    track_proxy_health: true
+    track_browser_errors: true

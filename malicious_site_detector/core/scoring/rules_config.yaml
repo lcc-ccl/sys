@@ -1,0 +1,474 @@
+# ============================================================
+# 恶意网站打分规则配置文件
+# 规则分类：
+#   - strong: 强规则（命中直接加40-50分，可触发高危判定）
+#   - medium: 中规则（命中加15-30分）
+#   - weak: 弱规则（命中加5-10分）
+# ============================================================
+
+# ----------- 风险等级阈值配置 -----------
+risk_thresholds:
+  high_risk: 80      # 综合评分 > 80 分 → 高危（直接拦截）
+  suspicious: 50     # 50 <= 综合评分 <= 80 → 可疑（警示/复核）
+  # < 50 → 低风险/正常（放行）
+
+# ----------- 置信度配置 -----------
+confidence:
+  base: 0.5          # 基础置信度
+  strong_boost: 0.9  # 命中强规则后的置信度
+  medium_boost: 0.1  # 每命中一条中规则增加
+  weak_boost: 0.05   # 每命中一条弱规则增加
+  max: 1.0           # 最高置信度
+
+# ----------- URL 规则集 -----------
+url_rules:
+  # ---- 强规则 ----
+  - name: "BlacklistExactMatch"
+    category: "URL"
+    severity: "strong"
+    score: 100
+    description: "URL精确命中本地或外部黑名单"
+    enabled: true
+    match_type: "exact"
+
+  - name: "BrandPhishingStrong"
+    category: "URL"
+    severity: "strong"
+    score: 50
+    description: "页面标题包含知名品牌词但URL域名完全不匹配"
+    enabled: true
+    params:
+      brands:
+        - "paypal"
+        - "apple"
+        - "microsoft"
+        - "google"
+        - "amazon"
+        - "facebook"
+        - "netflix"
+        - "ebay"
+        - "bank"
+        - "chase"
+        - "wellsfargo"
+        - "citi"
+
+  # ---- 中规则 ----
+  - name: "IPAddressAsHost"
+    category: "URL"
+    severity: "medium"
+    score: 30
+    description: "URL使用IP地址作为主机名"
+    enabled: true
+    pattern: "^https?://\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}"
+
+  - name: "SuspiciousTLD"
+    category: "URL"
+    severity: "medium"
+    score: 20
+    description: "使用免费域名或已知高危TLD"
+    enabled: true
+    params:
+      high_risk_tlds:
+        - "tk"
+        - "ml"
+        - "ga"
+        - "cf"
+        - "gq"
+        - "xyz"
+        - "top"
+        - "pw"
+        - "cc"
+        - "su"
+        - "racing"
+        - "work"
+
+  - name: "BrandNameConfusion"
+    category: "URL"
+    severity: "medium"
+    score: 25
+    description: "存在品牌词混淆（如paypa1替换paypal）"
+    enabled: true
+    params:
+      brand_patterns:
+        paypal: ["paypa1", "paypaI", "paypai", "paypaI", "0paypal", "paypal-"]
+        apple: ["app1e", "appie", "apple-", "appl3"]
+        microsoft: ["micros0ft", "micrоsoft", "microsoft-"]
+        google: ["go0gle", "g00gle", "goog1e", "google-"]
+        amazon: ["amaz0n", "amazоn", "amazon-"]
+
+  - name: "ShortURLService"
+    category: "URL"
+    severity: "medium"
+    score: 20
+    description: "使用短链接服务隐藏真实目标"
+    enabled: true
+    params:
+      shorteners:
+        - "bit.ly"
+        - "tinyurl.com"
+        - "goo.gl"
+        - "t.co"
+        - "ow.ly"
+        - "is.gd"
+        - "buff.ly"
+        - "adf.ly"
+        - "j.mp"
+        - "tr.im"
+        - "tiny.cc"
+        - "short.to"
+        - "cutt.ly"
+
+  # ---- 弱规则 ----
+  - name: "LongURL"
+    category: "URL"
+    severity: "weak"
+    score: 10
+    description: "URL长度超过75字符"
+    enabled: true
+    params:
+      threshold: 75
+
+  - name: "DeepPath"
+    category: "URL"
+    severity: "weak"
+    score: 10
+    description: "URL路径深度超过5层"
+    enabled: true
+    params:
+      threshold: 5
+
+  - name: "SuspiciousChars"
+    category: "URL"
+    severity: "weak"
+    score: 10
+    description: "URL包含可疑字符（如@、连续连字符）"
+    enabled: true
+    params:
+      special_chars: ["@", "\\\\", "//", "?"]
+      suspicious_patterns:
+        - "[a-z]-[a-z]-[a-z]"  # 连续连字符
+
+  - name: "HTTPSDowngrade"
+    category: "URL"
+    severity: "weak"
+    score: 10
+    description: "HTTPS页面存在明文HTTP资源引用"
+    enabled: true
+
+# ----------- 基础设施规则集 -----------
+infra_rules:
+  # ---- 强规则 ----
+  - name: "SelfSignedCert"
+    category: "Infra"
+    severity: "strong"
+    score: 40
+    description: "使用自签名SSL证书"
+    enabled: true
+
+  - name: "CertDomainMismatch"
+    category: "Infra"
+    severity: "strong"
+    score: 40
+    description: "SSL证书域名与目标域名不匹配"
+    enabled: true
+
+  - name: "UntrustedCA"
+    category: "Infra"
+    severity: "strong"
+    score: 40
+    description: "证书颁发机构不可信"
+    enabled: true
+    params:
+      trusted_cas:
+        - "DigiCert"
+        - "GlobalSign"
+        - "Comodo"
+        - "Let's Encrypt"
+        - "GoDaddy"
+        - "Entrust"
+        - "Microsoft"
+        - "Google"
+        - "Amazon"
+
+  - name: "VeryNewDomain"
+    category: "Infra"
+    severity: "strong"
+    score: 40
+    description: "域名注册时间极短（< 3天）"
+    enabled: true
+    params:
+      max_age_days: 3
+
+  - name: "BlacklistedIP"
+    category: "Infra"
+    severity: "strong"
+    score: 100
+    description: "IP命中恶意IP黑名单"
+    enabled: true
+
+  # ---- 中规则 ----
+  - name: "RecentlyRegisteredDomain"
+    category: "Infra"
+    severity: "medium"
+    score: 20
+    description: "域名注册时间较短（< 30天）"
+    enabled: true
+    params:
+      max_age_days: 30
+
+  - name: "ExpiredDomain"
+    category: "Infra"
+    severity: "medium"
+    score: 15
+    description: "域名已过期或即将过期"
+    enabled: true
+    params:
+      days_until_expiry_threshold: 7
+
+  - name: "FreeDNSService"
+    category: "Infra"
+    severity: "medium"
+    score: 15
+    description: "使用免费DNS服务"
+    enabled: true
+    params:
+      free_dns_providers:
+        - "freenom.com"
+        - "no-ip.com"
+        - "dyndns.org"
+        - "duckdns.org"
+        - "changeip.com"
+        - " afraid.org"
+
+  - name: "ManyNameservers"
+    category: "Infra"
+    severity: "medium"
+    score: 15
+    description: "配置过多名称服务器（常见于临时站点）"
+    enabled: true
+    params:
+      threshold: 6
+
+  - name: "ASNHighRiskCountry"
+    category: "Infra"
+    severity: "medium"
+    score: 20
+    description: "ASN归属国为高风险地区"
+    enabled: true
+    params:
+      high_risk_countries:
+        - "RU"
+        - "CN"
+        - "KP"
+        - "IR"
+        - "BY"
+
+  - name: "ExpiredCert"
+    category: "Infra"
+    severity: "medium"
+    score: 25
+    description: "SSL证书已过期"
+    enabled: true
+
+  # ---- 弱规则 ----
+  - name: "LongTTL"
+    category: "Infra"
+    severity: "weak"
+    score: 5
+    description: "DNS TTL值异常（过长或过短）"
+    enabled: true
+    params:
+      min_ttl: 60
+      max_ttl: 86400
+
+  - name: "CNAMERecord"
+    category: "Infra"
+    severity: "weak"
+    score: 5
+    description: "存在CNAME记录（可能指向临时托管服务）"
+    enabled: true
+
+  - name: "MultipleIPs"
+    category: "Infra"
+    severity: "weak"
+    score: 5
+    description: "域名解析到多个IP地址"
+    enabled: true
+    params:
+      threshold: 3
+
+# ----------- HTML/内容规则集 -----------
+html_rules:
+  # ---- 强规则 ----
+  - name: "PasswordFormNoHTTPS"
+    category: "HTML"
+    severity: "strong"
+    score: 50
+    description: "存在密码输入表单但未使用HTTPS"
+    enabled: true
+
+  - name: "PhishingKitIndicators"
+    category: "HTML"
+    severity: "strong"
+    score: 45
+    description: "检测到钓鱼工具包特征"
+    enabled: true
+    params:
+      indicators:
+        - "password_capture"
+        - "credential_collector"
+        - "fake_login"
+        - "imitation_framework"
+
+  - name: "DataExfiltrationCode"
+    category: "HTML"
+    severity: "strong"
+    score: 50
+    description: "检测到数据外传代码（如键盘记录器）"
+    enabled: true
+    params:
+      patterns:
+        - "keylogger"
+        - "keystroke"
+        - "onkeypress"
+        - "event.key"
+
+  # ---- 中规则 ----
+  - name: "LoginFormPresent"
+    category: "HTML"
+    severity: "medium"
+    score: 20
+    description: "页面存在登录表单"
+    enabled: true
+
+  - name: "BrandLogoPresent"
+    category: "HTML"
+    severity: "medium"
+    score: 15
+    description: "页面包含品牌Logo但可能是伪造"
+    enabled: true
+    params:
+      brands:
+        - "paypal"
+        - "apple"
+        - "microsoft"
+        - "google"
+        - "amazon"
+
+  - name: "ExternalResourceHeavy"
+    category: "HTML"
+    severity: "medium"
+    score: 20
+    description: "外部资源引用比例过高"
+    enabled: true
+    params:
+      threshold: 0.7
+
+  - name: "HiddenElements"
+    category: "HTML"
+    severity: "medium"
+    score: 25
+    description: "存在隐藏元素（可能用于隐藏钓鱼内容）"
+    enabled: true
+    params:
+      selectors:
+        - "display:none"
+        - "visibility:hidden"
+        - "opacity:0"
+        - "width:0"
+        - "height:0"
+
+  - name: "IFramePresent"
+    category: "HTML"
+    severity: "medium"
+    score: 20
+    description: "页面包含IFrame（可能用于点击劫持）"
+    enabled: true
+
+  - name: "ScriptObfuscation"
+    category: "HTML"
+    severity: "medium"
+    score: 30
+    description: "JavaScript代码存在混淆"
+    enabled: true
+    params:
+      patterns:
+        - "eval("
+        - "document.write"
+        - "unescape"
+        - "atob"
+        - "fromCharCode"
+
+  - name: "RedirectScript"
+    category: "HTML"
+    severity: "medium"
+    score: 25
+    description: "页面包含自动重定向脚本"
+    enabled: true
+    params:
+      patterns:
+        - "window.location"
+        - "document.location"
+        - "top.location"
+        - "meta.http-equiv"
+
+  # ---- 弱规则 ----
+  - name: "ManyForms"
+    category: "HTML"
+    severity: "weak"
+    score: 10
+    description: "页面包含过多表单"
+    enabled: true
+    params:
+      threshold: 3
+
+  - name: "GenericTitle"
+    category: "HTML"
+    severity: "weak"
+    score: 5
+    description: "页面标题过于通用或缺失"
+    enabled: true
+    params:
+      generic_titles:
+        - "login"
+        - "sign in"
+        - "welcome"
+        - "home"
+        - ""
+
+  - name: "SuspiciousMetaTags"
+    category: "HTML"
+    severity: "weak"
+    score: 10
+    description: "存在可疑的Meta标签"
+    enabled: true
+    params:
+      patterns:
+        - "robots"
+        - "noindex"
+        - "nofollow"
+
+  - name: "NoContactInfo"
+    category: "HTML"
+    severity: "weak"
+    score: 5
+    description: "页面缺少联系信息"
+    enabled: true
+
+  - name: "CopyCatContent"
+    category: "HTML"
+    severity: "weak"
+    score: 10
+    description: "内容与知名品牌高度相似"
+    enabled: true
+
+# ----------- 黑名单配置 -----------
+blacklists:
+  local_file: "input/blacklist.txt"
+  exact_match_score: 100
+
+# ----------- 规则启用配置 -----------
+rule_settings:
+  skip_if_missing_data: true   # 数据缺失时跳过该规则判定
+  stop_on_strong_hit: false    # 命中强规则后是否继续检查
+  log_all_hits: true            # 记录所有规则命中
